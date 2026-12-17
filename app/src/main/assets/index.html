@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Savings Sprout</title>
+<meta name="claude:search" content="A green savings calculator. Enter a starting amount, monthly savings, interest rate and years to see how much you will have, with a chart and yearly table. Compound and simple interest.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* single column on phones; form beside results on computers */
+:root{--bg:#eef7f0;--card:#fff;--fg:#10321f;--muted:#4d6b59;--line:#c5dfcd;--accent:#17733f;--leaf:#7cc98f;--hero:#0f5a31;--onhero:#f0fff4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#08190f;--card:#0f281a;--fg:#e2f5e8;--muted:#98bea6;--line:#234a33;--accent:#5fd389;--leaf:#2f7d4c;--hero:#14492c;--onhero:#f0fff4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#08190f;--card:#0f281a;--fg:#e2f5e8;--muted:#98bea6;--line:#234a33;--accent:#5fd389;--leaf:#2f7d4c;--hero:#14492c;--onhero:#f0fff4;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+.wrap{max-width:980px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0;color:var(--accent);font-size:1.7rem}h2{font-size:1.05rem;margin:0 0 10px}
+.sub{margin:2px 0 16px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+label{display:block;font-weight:600;font-size:.9rem;margin-bottom:12px}
+input[type=number],select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:0}
+input[type=checkbox]{width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hero{background:var(--hero);color:var(--onhero);border-radius:12px;padding:18px}
+.big{font-size:clamp(1.8rem,7vw,2.7rem);font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.split{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:8px}
+.split b{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}
+svg{width:100%;height:auto;display:block}
+.key{display:flex;gap:16px;font-size:.85rem;color:var(--muted);margin-top:6px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.log input{width:100%;min-width:76px;padding:8px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px}.log th,.log td{padding:5px 4px}
+p{margin:0 0 8px}.note{font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Savings Sprout</h1>
+<p class="sub">Type your numbers and watch your savings grow. The starting values are only examples.</p>
+<div class="grid">
+<form class="card" id="f">
+<label>Currency<select id="cur"><option value="PHP">Philippine peso (₱)</option><option value="USD">US dollar ($)</option><option value="EUR">Euro (€)</option></select></label>
+<label>Starting amount<input id="p" type="number" inputmode="decimal" min="0" value="10000"></label>
+<label>Added every month<input id="m" type="number" inputmode="decimal" min="0" value="1000"></label>
+<label>Interest rate per year (%)<input id="r" type="number" inputmode="decimal" min="0" max="100" step="any" value="4"></label>
+<label>Years of saving<input id="y" type="number" inputmode="numeric" min="1" max="50" step="1" value="5"></label>
+<label>Interest is added<select id="n"><option value="365">Daily</option><option value="12" selected>Monthly</option><option value="4">Quarterly</option><option value="1">Yearly</option><option value="0">Simple interest (never compounds)</option></select></label>
+<label class="check"><input id="tax" type="checkbox" checked><span>Take out 20% tax on interest (usual for Philippine bank deposits)</span></label>
+</form>
+<div class="col">
+<section class="hero" aria-live="polite"><div id="when"></div><div class="big" id="total"></div>
+<div class="split"><div>Money you put in<b id="put"></b></div><div>Interest you earn<b id="int"></b></div></div></section>
+<section class="card"><h2>What this means</h2><p id="explain"></p><p id="formula" class="note"></p></section>
+<section class="card"><h2>Growth by year</h2><div id="chart"></div><div class="key"><span><i style="background:var(--leaf)"></i>Put in</span><span><i style="background:var(--accent)"></i>Interest</span></div></section>
+<section class="card"><h2>Year by year</h2><div class="scroll"><table><thead><tr><th>Year</th><th>Put in</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<p class="note">Estimates only. Assumes the rate never changes and monthly savings go in at the end of each month. Bank fees and inflation are not counted.</p>
+</div></div>
+<section class="card" style="margin-top:16px"><h2>My monthly savings</h2>
+<p class="note">Type what you added each month. Interest uses the rate, schedule and tax setting from the calculator. Your entries are saved on this device only.</p>
+<label style="max-width:160px">Year<select id="ty"></select></label>
+<div class="scroll"><table class="log"><thead><tr><th>Month</th><th>I added</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="months"></tbody></table></div>
+<p id="logsum" aria-live="polite" style="margin-top:10px;font-weight:600"></p></section>
+</main>
+<script>
+function project(p,m,rate,years,n,tax){
+  const r=rate/100*(tax?0.8:1), rows=[]; let bal=p, simple=0, put=p;
+  const g=n?Math.pow(1+r/n,n/12)-1:0;
+  for(let k=1;k<=years*12;k++){
+    if(n) bal=bal*(1+g)+m; else { simple+=put*r/12; bal=put+m+simple; }
+    put+=m;
+    if(k%12===0) rows.push({year:k/12,put,interest:bal-put,bal});
+  }
+  return rows;
+}
+const $=id=>document.getElementById(id), ids=["cur","p","m","r","y","n","tax"];
+try{const s=JSON.parse(localStorage.getItem("sprout"));if(s)ids.forEach(i=>{if(i in s){if(i==="tax")$(i).checked=s[i];else $(i).value=s[i]}})}catch(e){}
+function num(id,lo,hi){const v=parseFloat($(id).value);return isFinite(v)?Math.min(hi,Math.max(lo,v)):lo}
+function draw(){
+  const p=num("p",0,1e12),m=num("m",0,1e10),rate=num("r",0,100),y=Math.round(num("y",1,50)),n=+$("n").value,tax=$("tax").checked;
+  const f=new Intl.NumberFormat("en-PH",{style:"currency",currency:$("cur").value,maximumFractionDigits:2});
+  const rows=project(p,m,rate,y,n,tax),end=rows[rows.length-1],yr=y===1?"1 year":y+" years";
+  $("when").textContent="After "+yr+" you will have";
+  $("total").textContent=f.format(end.bal);$("put").textContent=f.format(end.put);$("int").textContent=f.format(end.interest);
+  const other=project(p,m,rate,y,n?0:12,tax)[y-1].interest, diff=Math.abs(end.interest-other);
+  $("explain").textContent="You put in "+f.format(end.put)+". The bank adds "+f.format(end.interest)+(tax?" after tax":"")+". "+
+    (n?"Because your interest also earns interest (compounding), you get "+f.format(diff)+" more than with simple interest."
+      :"With simple interest only your own money earns. Monthly compounding would give you "+f.format(diff)+" more.");
+  $("formula").textContent="How it is computed: "+rate+"% a year"+(tax?" × 80% after tax = "+(rate*0.8).toFixed(3).replace(/\.?0+$/,"")+"%":"")+
+    (n?", split into "+n+" interest periods a year. Each period, balance × (1 + rate ÷ "+n+").":". Each month, the money you put in × rate ÷ 12.");
+  const max=end.bal||1,W=600,H=220,s=W/rows.length;
+  $("chart").innerHTML='<svg viewBox="0 0 '+W+' '+(H+22)+'" role="img" aria-label="Balance for each year">'+rows.map((d,i)=>{
+    const a=d.put/max*H,b=d.interest/max*H,x=i*s+s*0.15,w=s*0.7,step=Math.ceil(rows.length/10);
+    return '<g><title>Year '+d.year+': '+f.format(d.bal)+'</title><rect x="'+x+'" y="'+(H-a)+'" width="'+w+'" height="'+a+'" fill="var(--leaf)"/><rect x="'+x+'" y="'+(H-a-b)+'" width="'+w+'" height="'+b+'" fill="var(--accent)"/>'+
+      (d.year%step===0?'<text x="'+(x+w/2)+'" y="'+(H+17)+'" text-anchor="middle" font-size="13" fill="var(--muted)">'+d.year+'</text>':'')+'</g>'}).join("")+'</svg>';
+  $("rows").innerHTML=rows.map(d=>"<tr><td>"+d.year+"</td><td>"+f.format(d.put)+"</td><td>"+f.format(d.interest)+"</td><td>"+f.format(d.bal)+"</td></tr>").join("");
+  try{const s={};ids.forEach(i=>s[i]=i==="tax"?$(i).checked:$(i).value);localStorage.setItem("sprout",JSON.stringify(s))}catch(e){}
+}
+$("f").addEventListener("input",draw);$("f").addEventListener("submit",e=>e.preventDefault());draw();
+const NAMES=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const now=new Date(), thisYear=now.getFullYear(), nowIdx=thisYear*12+now.getMonth();
+let log={};try{log=JSON.parse(localStorage.getItem("sproutLog"))||{}}catch(e){}
+for(let y=thisYear-5;y<=thisYear+5;y++)$("ty").add(new Option(y,y));
+$("ty").value=thisYear;
+$("months").innerHTML=NAMES.map((n,i)=>'<tr><td>'+n+'</td><td><input id="mo'+i+'" type="number" inputmode="decimal" min="0" placeholder="0" aria-label="Amount added in '+n+'"></td><td></td><td></td></tr>').join("");
+/* months are numbered year*12+month so balances carry over between years */
+function ledger(log,last,rate,n,tax){
+  const r=rate/100*(tax?0.8:1), g=n?Math.pow(1+r/n,n/12)-1:0, out={};
+  const keys=Object.keys(log).map(Number); if(!keys.length)return out;
+  let bal=0,put=0;
+  for(let k=Math.min(...keys);k<=last;k++){
+    const add=log[k]||0, earn=n?bal*g:put*r/12;
+    bal+=earn+add; put+=add; out[k]={earn,bal,put};
+  }
+  return out;
+}
+function track(fill){
+  const y=+$("ty").value, f=new Intl.NumberFormat("en-PH",{style:"currency",currency:$("cur").value});
+  const keys=Object.keys(log).map(Number), last=Math.min(y*12+11,Math.max(nowIdx,...keys));
+  const rows=ledger(log,last,num("r",0,100),+$("n").value,$("tax").checked);
+  let added=0,earned=0,end=null;
+  [...$("months").rows].forEach((tr,i)=>{
+    const k=y*12+i, d=rows[k];
+    if(fill)$("mo"+i).value=log[k]||"";
+    added+=log[k]||0; if(d)earned+=d.earn;
+    tr.cells[2].textContent=d?f.format(d.earn):"–"; tr.cells[3].textContent=d?f.format(d.bal):"–";
+  });
+  end=rows[last];
+  $("logsum").textContent=end&&last>=y*12?"In "+y+" you added "+f.format(added)+" and earned about "+f.format(earned)+" in interest. Balance: "+f.format(end.bal)+".":end&&last<y*12?"Nothing recorded in "+y+" yet. Your latest balance is "+f.format(end.bal)+".":"No savings recorded up to "+y+" yet. Start with any month.";
+}
+$("months").addEventListener("input",e=>{
+  const k=+$("ty").value*12+ +e.target.id.slice(2), v=parseFloat(e.target.value);
+  if(v>0&&isFinite(v))log[k]=v;else delete log[k];
+  try{localStorage.setItem("sproutLog",JSON.stringify(log))}catch(x){}
+  track();
+});
+$("ty").addEventListener("change",()=>track(true));
+$("f").addEventListener("input",()=>track());
+track(true);
+</script>
+</body>
+</html>

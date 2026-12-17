@@ -1,0 +1,13 @@
+Option 1: GitHub (no software to install)
+1. Make a free account at github.com and create a new repository.
+2. Choose "uploading an existing file", drag in everything inside this folder, and commit.
+3. Click "Add file" then "Create new file". Name it .github/workflows/build.yml
+   Paste in the contents of build.yml and commit. (Skip if the file is already there.)
+4. Open the "Actions" tab, wait for "Build APK" to finish, open that run,
+   and download SavingsSprout-apk. Unzip it to get app-debug.apk.
+5. Copy it to your Android phone, open it, and allow "install unknown apps".
+
+Option 2: Android Studio
+Open this folder, then Build > Build APK(s).
+
+The APK is a debug build, good for personal use and testing, not for the Play Store.
